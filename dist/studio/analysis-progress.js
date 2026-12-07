@@ -2,6 +2,7 @@ const STAGES = {
   "saving-draft": { label: "SAVING WRITING", percent: 3, rank: 1 },
   "loading-runtime": { label: "STARTING LOCAL AI", percent: 7, rank: 2 },
   loading: { label: "LOADING LOCAL MODEL", percent: 10, rank: 3 },
+  reading: { label: "READING ARTICLE", percent: 15, rank: 3 },
   generating: { label: "WRITING SYNTHESIS", percent: 48, rank: 4 },
   retrying: { label: "REFINING SYNTHESIS", percent: 58, rank: 4 },
   complete: { label: "FINALIZING ANALYSIS", percent: 96, rank: 5 },
@@ -55,6 +56,9 @@ export function analysisProgressView(progress, previous = initialAnalysisProgres
 
   if (stage === "loading") next = loadingStage(progress);
   if (stage === "generating") next = generationStage(progress);
+  if (stage === "reading") {
+    next = { ...next, label: `READING SECTION ${progress.section} OF ${progress.sections}` };
+  }
 
   if (Number.isFinite(progress?.overallPercent)) {
     next = {

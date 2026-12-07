@@ -41,6 +41,12 @@ export function createImageSession({
         id: state.id,
         sourceUpdatedAt: state.updatedAt,
         reflection,
+        previousImage: analysis.imageInterlude
+          ? {
+              objectId: analysis.imageInterlude.objectId,
+              imageUrl: analysis.imageInterlude.imageUrl,
+            }
+          : null,
       });
 
       if (revision !== state.revision || imageContext !== state.contextVersion) {
@@ -84,5 +90,33 @@ export function createImageSession({
     }
   }
 
-  return { generate };
+  async function remove() {
+    if (activeGeneration) throw new Error("Wait for image generation to finish before removing the image.");
+    if (!state.machineAnalysis?.imageInterlude) return state.machineAnalysis;
+    const revision = state.revision;
+    const context = state.contextVersion;
+    showProgress({ label: "REMOVING IMAGE", percent: 30 });
+    try {
+      const saved = await saveNow();
+      if (!saved) throw new Error("Save the thought before removing its image.");
+      if (revision !== state.revision || context !== state.contextVersion) {
+        throw new Error("The writing changed. Remove the image again.");
+      }
+      const stored = await saveAnalysisImage({
+        id: state.id,
+        sourceUpdatedAt: state.updatedAt,
+        imageInterlude: null,
+      });
+      if (revision !== state.revision || context !== state.contextVersion) {
+        throw new Error("The writing changed. Reload the thought to see its saved image state.");
+      }
+      state.machineAnalysis = stored;
+      refreshPreview();
+      return stored;
+    } finally {
+      hideProgress();
+    }
+  }
+
+  return { generate, remove };
 }

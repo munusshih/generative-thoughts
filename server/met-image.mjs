@@ -77,7 +77,7 @@ async function searchObjects(
   fetchFn,
   query,
   keywords,
-  { highlightsOnly = true } = {},
+  { highlightsOnly = true, previousImage = null } = {},
 ) {
   const searchURL = new URL(`${MET_API}/v1.1/search`);
   searchURL.searchParams.set("q", query);
@@ -102,9 +102,20 @@ async function searchObjects(
     objects.filter(
       (object) =>
         object?.isPublicDomain === true &&
-        /^https:\/\//.test(object.primaryImageSmall || ""),
+        /^https:\/\//.test(object.primaryImageSmall || "") &&
+        !isPreviousImage(object, previousImage),
     ),
     { keywords, query },
+  );
+}
+
+function isPreviousImage(object, previousImage) {
+  if (!previousImage) return false;
+  const previousId = Number(previousImage.objectId);
+  return (
+    (previousId > 0 && Number(object.objectID) === previousId) ||
+    (Boolean(previousImage.imageUrl) &&
+      [object.primaryImage, object.primaryImageSmall].includes(previousImage.imageUrl))
   );
 }
 
@@ -154,6 +165,7 @@ export async function createMetImageInterlude({
   title,
   text,
   reflection,
+  previousImage = null,
   fetchFn = fetch,
 }) {
   const search = deriveImageSearch({ title, text, reflection });
@@ -161,11 +173,12 @@ export async function createMetImageInterlude({
 
   for (const query of search.queries.slice(0, 4)) {
     try {
-      let objects = await searchObjects(fetchFn, query, search.keywords);
+      let objects = await searchObjects(fetchFn, query, search.keywords, { previousImage });
 
       if (!objects.length) {
         objects = await searchObjects(fetchFn, query, search.keywords, {
           highlightsOnly: false,
+          previousImage,
         });
       }
 
@@ -197,7 +210,9 @@ export async function createMetImageInterlude({
   }
 
   throw new Error(
-    lastError?.message || "No suitable public-domain Met image was found.",
+    lastError?.message || (previousImage
+      ? "No different suitable public-domain Met image was found. Your current image has been kept."
+      : "No suitable public-domain Met image was found."),
   );
 }
 

@@ -15,7 +15,8 @@ dist/studio/analysis-policy.js  explicit reuse, replace, and no-analysis policy
 dist/studio/confirmation-dialog.js accessible destructive-action confirmation
 dist/archive.js                small HTTP client for archive endpoints
 dist/model-config.js           explicit local model IDs and validation
-dist/ai.js                     local inference engine and prompt policy
+dist/ai.js                     streaming synthesis client and optional local embeddings
+dist/analysis-prompt.js         article-grounded prompt and response validation
 dist/visuals.js                deterministic carousel rendering engine
 dist/visual/cover-reveal.js    deterministic cover-video stagger schedule
 dist/visual/image-field.js     provider-agnostic image luminance field
@@ -38,12 +39,17 @@ Rules:
 local-server.mjs                 HTTP/Vite orchestration and route handlers
 server/archive-format.mjs        thought Markdown codec
 server/atomic-files.mjs          recoverable whole-file writes
+server/llama-analysis.mjs        local Llama synthesis and full-article section reading
 server/legacy-analysis.mjs       source-matched published-analysis recovery
 server/publication-naming.mjs    stable publication paths and page names
 ```
 
 The default host is loopback-only. The server owns filesystem writes and MP4
-conversion; the browser owns canvas rendering and WebM recording.
+conversion and calls Llama at `127.0.0.1:9931` for synthesis; the browser owns
+canvas rendering, WebM recording, and optional embeddings. The synthesis endpoint
+streams progress and final prose, never model thinking. Articles are passed whole
+when within a conservative UTF-8 budget; longer articles use ordered section
+readings before synthesis. Oversized input is rejected explicitly, never truncated.
 
 ## Runtime data
 

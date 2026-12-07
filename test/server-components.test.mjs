@@ -405,7 +405,7 @@ test("image tones use deterministic opaque grayscale text only", () => {
 test("local AI model IDs are explicit and blank IDs are rejected", () => {
   assert.equal(
     AI_MODELS.synthesisModel,
-    "onnx-community/Llama-3.2-3B-Instruct-ONNX",
+    "ggml-org/gpt-oss-20b-GGUF:MXFP4",
   );
   assert.equal(
     AI_MODELS.embeddingModel,

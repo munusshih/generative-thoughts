@@ -33,7 +33,7 @@ import {
   normalizeImageInterlude,
 } from "./server/met-image.mjs";
 import { openSystemTarget } from "./server/system-open.mjs";
-import { AI_MODELS } from "./dist/model-config.js";
+import { generateLlamaAnalysis } from "./server/llama-analysis.mjs";
 
 /* =========================================================
    PATHS
@@ -397,7 +397,7 @@ async function recoverAnalysisFromPublication(thought) {
         updatedAt: thought.updatedAt,
         sourceUpdatedAt: thought.updatedAt,
         embeddingModel: null,
-        synthesisModel: AI_MODELS.synthesisModel,
+        synthesisModel: null,
         embedding: [],
         synthesis: {
           reflection: recovered.reflection,
@@ -961,6 +961,36 @@ async function deleteThought(id) {
    ========================================================= */
 
 async function handleAPI(req, res, url) {
+  if (req.method === "POST" && url.pathname === "/api/analysis/generate") {
+    const body = await readBody(req);
+    if (typeof body.text !== "string" || !body.text.trim()) {
+      sendJSON(res, 400, { error: "Write something before analysis." });
+      return true;
+    }
+    res.writeHead(200, {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    const controller = new AbortController();
+    res.on("close", () => controller.abort());
+    const emit = (event) => {
+      if (!res.destroyed) res.write(`${JSON.stringify(event)}\n`);
+    };
+    try {
+      const result = await generateLlamaAnalysis({
+        title: body.title,
+        text: body.text,
+        signal: controller.signal,
+        onProgress: (progress) => emit({ progress }),
+      });
+      emit({ result });
+    } catch (error) {
+      emit({ error: error.message || "Local synthesis failed." });
+    }
+    res.end();
+    return true;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/health") {
     sendJSON(res, 200, { ok: true });
     return true;
@@ -1187,10 +1217,12 @@ async function handleAPI(req, res, url) {
     }
 
     try {
+      const savedAnalyses = await readJSON(INDEX, {});
       const imageInterlude = await createMetImageInterlude({
         title: thought.title,
         text: thought.text,
         reflection: body.reflection,
+        previousImage: savedAnalyses[thought.id]?.imageInterlude || body.previousImage,
       });
 
       sendJSON(res, 200, { imageInterlude });
@@ -1228,7 +1260,7 @@ async function handleAPI(req, res, url) {
 
     const imageInterlude = normalizeImageInterlude(body.imageInterlude);
 
-    if (!imageInterlude) {
+    if (!imageInterlude && body.imageInterlude !== null) {
       sendJSON(res, 400, {
         error: "INVALID_IMAGE_INTERLUDE",
         message: "The generated image data is incomplete.",
@@ -1237,7 +1269,7 @@ async function handleAPI(req, res, url) {
     }
 
     const data = await readJSON(INDEX, {});
-    const analysis = data[body.id] || null;
+    const analysis = data[thought.id] || thought.machineAnalysis || null;
 
     if (!analysis) {
       sendJSON(res, 409, {
@@ -1254,7 +1286,7 @@ async function handleAPI(req, res, url) {
       imageInterlude,
     };
 
-    data[body.id] = record;
+    data[thought.id] = record;
     await writeJSONAtomic(INDEX, data);
     sendJSON(res, 200, record);
     return true;

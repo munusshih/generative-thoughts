@@ -1,5 +1,5 @@
 export const AI_MODELS = Object.freeze({
-  synthesisModel: "onnx-community/Llama-3.2-3B-Instruct-ONNX",
+  synthesisModel: "ggml-org/gpt-oss-20b-GGUF:MXFP4",
   embeddingModel: "mixedbread-ai/mxbai-embed-xsmall-v1",
 });
 

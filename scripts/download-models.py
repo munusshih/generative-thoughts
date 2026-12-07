@@ -42,40 +42,8 @@ def main():
         exist_ok=True,
     )
 
-    # ---------------------------------------------------------
-    # LOCAL CRITIC
-    #
-    # Only download q4f16.
-    #
-    # Important: Llama's ONNX graph references TWO external
-    # data shards, so model_q4f16.onnx alone is not sufficient.
-    # ---------------------------------------------------------
-
-    download_model(
-        repo_id=(
-            "onnx-community/"
-            "Llama-3.2-3B-Instruct-ONNX"
-        ),
-        target=(
-            "onnx-community/"
-            "Llama-3.2-3B-Instruct-ONNX"
-        ),
-        patterns=[
-            "config.json",
-            "generation_config.json",
-            "quantize_config.json",
-            "tokenizer.json",
-            "tokenizer_config.json",
-            "special_tokens_map.json",
-            "chat_template.jinja",
-            "LICENSE.txt",
-            "USE_POLICY.md",
-
-            "onnx/model_q4f16.onnx",
-            "onnx/model_q4f16.onnx_data",
-            "onnx/model_q4f16.onnx_data_1",
-        ],
-    )
+    # Synthesis uses the installed Llama GPT-OSS 20B model.
+    # Only browser embedding weights need downloading here.
 
     # ---------------------------------------------------------
     # LOCAL EMBEDDING MODEL

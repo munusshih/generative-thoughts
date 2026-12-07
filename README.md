@@ -12,9 +12,27 @@ The command starts the local app and opens <http://localhost:9999> automatically
 If the app is already running, using the command again opens the existing app instead
 of failing with a port-in-use error.
 
-Local AI weights are served from `public/models/`. The synthesis model is Llama 3.2
-3B Instruct and the embedding model is mxbai-embed-xsmall-v1; both run locally through
-Transformers.js and are loaded only after `ANALYSIS` is confirmed.
+Synthesis uses **GPT-OSS 20B through the local Llama app** at
+`http://127.0.0.1:9931/v1/chat/completions`. Keep Llama running with
+`ggml-org/gpt-oss-20b-GGUF:MXFP4` installed. For a standalone server, run
+`llama serve -hf ggml-org/gpt-oss-20b-GGUF:MXFP4 -c 8192`.
+Restart the app server after updating, then reload the browser. Models run only
+after `ANALYSIS` is confirmed.
+
+Analysis reads the full article instead of cutting off at 9,000 characters.
+Articles exceeding the conservative prompt budget are read in ordered sections
+before synthesizing across them, within the Llama app’s 8k-token context.
+The 200 KB article limit produces an explicit error rather than silently dropping text. Section readings
+and coverage metadata are saved in the analysis trace. Responses explore meaning,
+perspective, and open possibilities grounded in the article instead of defaulting
+to implementation advice.
+
+When a source image is saved, `REMOVE IMAGE` clears it from the thought and carousel
+while keeping its analysis. `REGENERATE IMAGE` selects a different relevant artwork.
+
+The optional mxbai-embed-xsmall-v1 embedding model still runs in the browser through
+Transformers.js using weights in `public/models/`. Embedding failure does not block
+synthesis. Publishing reuses saved analysis and never calls Llama.
 
 Project boundaries and local-data rules are documented in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). The planned image-to-ASCII interlude

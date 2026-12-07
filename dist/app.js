@@ -49,6 +49,7 @@ const elements = {
   publish: document.querySelector("#publishButton"),
   analysis: document.querySelector("#analysisButton"),
   image: document.querySelector("#imageButton"),
+  removeImage: document.querySelector("#removeImageButton"),
   confirmDialog: document.querySelector("#confirmDialog"),
   confirmTitle: document.querySelector("#confirmDialogTitle"),
   confirmMessage: document.querySelector("#confirmDialogMessage"),
@@ -77,7 +78,7 @@ const confirmationDialog = createConfirmationDialog({
 
 function errorMessage(error, fallback) {
   const message = String(error?.message || "").trim();
-  return message && message.length <= 120 ? message : fallback;
+  return message ? (message.length > 240 ? `${message.slice(0, 237)}…` : message) : fallback;
 }
 
 function toast(message, { persistent = false } = {}) {
@@ -144,6 +145,14 @@ function syncActionControls() {
   if (elements.image) {
     elements.image.textContent = getImagePolicy(state).imageButtonLabel;
   }
+  if (elements.removeImage) {
+    elements.removeImage.hidden = !getImagePolicy(state).hasSavedImage;
+  }
+}
+
+function setImageControlsBusy(busy) {
+  elements.image.disabled = busy;
+  elements.removeImage.disabled = busy;
 }
 
 function refreshPreview() {
@@ -245,7 +254,7 @@ async function switchThought(targetId) {
   elements.switcher.disabled = true;
   elements.publish.disabled = true;
   elements.analysis.disabled = true;
-  elements.image.disabled = true;
+  setImageControlsBusy(true);
 
   try {
     await archiveSession.switchTo(targetId);
@@ -256,7 +265,7 @@ async function switchThought(targetId) {
     elements.switcher.disabled = false;
     elements.publish.disabled = false;
     elements.analysis.disabled = false;
-    elements.image.disabled = false;
+    setImageControlsBusy(false);
   }
 }
 
@@ -318,7 +327,7 @@ elements.preview.addEventListener("keydown", (event) => {
 
 elements.analysis?.addEventListener("click", async () => {
   elements.analysis.disabled = true;
-  elements.image.disabled = true;
+  setImageControlsBusy(true);
   elements.publish.disabled = true;
 
   try {
@@ -341,13 +350,13 @@ elements.analysis?.addEventListener("click", async () => {
     handleAppError(error, "Analysis failed");
   } finally {
     elements.analysis.disabled = false;
-    elements.image.disabled = false;
+    setImageControlsBusy(false);
     elements.publish.disabled = false;
   }
 });
 
 elements.image?.addEventListener("click", async () => {
-  elements.image.disabled = true;
+  setImageControlsBusy(true);
   elements.analysis.disabled = true;
   elements.publish.disabled = true;
 
@@ -374,7 +383,23 @@ elements.image?.addEventListener("click", async () => {
   } catch (error) {
     handleAppError(error, "Image generation failed");
   } finally {
-    elements.image.disabled = false;
+    setImageControlsBusy(false);
+    elements.analysis.disabled = false;
+    elements.publish.disabled = false;
+  }
+});
+
+elements.removeImage.addEventListener("click", async () => {
+  setImageControlsBusy(true);
+  elements.analysis.disabled = true;
+  elements.publish.disabled = true;
+  try {
+    await imageSession.remove();
+    toast("Image removed");
+  } catch (error) {
+    handleAppError(error, "Image removal failed");
+  } finally {
+    setImageControlsBusy(false);
     elements.analysis.disabled = false;
     elements.publish.disabled = false;
   }
@@ -383,7 +408,7 @@ elements.image?.addEventListener("click", async () => {
 elements.publish.addEventListener("click", async () => {
   elements.publish.disabled = true;
   elements.analysis.disabled = true;
-  elements.image.disabled = true;
+  setImageControlsBusy(true);
   showProgressPanel({ label: "SAVING WRITING", percent: 1 });
 
   try {
@@ -411,7 +436,7 @@ elements.publish.addEventListener("click", async () => {
     hideProgressPanel();
     elements.publish.disabled = false;
     elements.analysis.disabled = false;
-    elements.image.disabled = false;
+    setImageControlsBusy(false);
   }
 });
 
